@@ -3,6 +3,7 @@ import 'package:openhiit/core/db/repositories/timer_sound_settings_repository.da
 import 'package:openhiit/core/db/repositories/timer_time_settings_repository.dart';
 import 'package:openhiit/core/models/timer_type.dart';
 import 'package:openhiit/core/db/tables.dart';
+import 'package:openhiit/core/utils/interval_calculation.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class TimerRepository {
@@ -23,6 +24,26 @@ class TimerRepository {
         timer.toMap(),
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
+    });
+  }
+
+  /// Keep imported timers in file order and never replace an existing row.
+  Future<void> insertImportedTimers(List<TimerType> timers) async {
+    final db = await _databaseManager.database;
+    await db.transaction((txn) async {
+      await txn.rawUpdate(
+          'UPDATE $timerTableName SET timerIndex = timerIndex + ?',
+          [timers.length]);
+      for (final timer in timers) {
+        final batch = txn.batch();
+        batch.insert(timerTableName, timer.toMap());
+        batch.insert(timeSettingsTableName, timer.timeSettings.toMap());
+        batch.insert(soundSettingsTableName, timer.soundSettings.toMap());
+        for (final interval in generateIntervalsFromTimer(timer)) {
+          batch.insert(intervalTableName, interval.toMap());
+        }
+        await batch.commit(noResult: true);
+      }
     });
   }
 

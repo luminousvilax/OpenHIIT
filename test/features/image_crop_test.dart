@@ -51,9 +51,11 @@ Future<void> _until(WidgetTester tester, bool Function() ready) async {
   for (var i = 0; i < 100 && !ready(); i++) {
     await tester
         .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
-    await tester.pumpAndSettle();
+    // An indeterminate progress bar keeps animating until real I/O finishes.
+    await tester.pump(const Duration(milliseconds: 100));
   }
   expect(ready(), isTrue);
+  await tester.pumpAndSettle();
 }
 
 void main() {

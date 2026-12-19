@@ -225,6 +225,7 @@ class _ListTimersPageState extends State<ListTimersPage> {
           onPressed: () async {
             Log.info("import timers initiated");
             await onImportPressed(context, timerProvider);
+            if (!mounted) return;
             Log.debug("import completed, refreshing timers");
             _refreshTimers();
           },
@@ -314,7 +315,7 @@ class _ListTimersPageState extends State<ListTimersPage> {
                 verticalPadding: 8,
                 onPressed: () async {
                   await onImportPressed(context, timerProvider);
-                  _refreshTimers();
+                  if (mounted) _refreshTimers();
                 },
               ),
             ),

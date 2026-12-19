@@ -94,6 +94,22 @@ class TimerProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> importTimers(List<TimerType> timers) =>
+      MediaStore.instance.exclusive(() async {
+        for (final (index, timer) in timers.indexed) {
+          timer.timerIndex = index;
+          // Settings IDs belong to the receiving database.
+          timer.timeSettings = timer.timeSettings.copyWithTimerId(timer.id);
+          timer.soundSettings = timer.soundSettings.copyWithTimerId(timer.id);
+        }
+        await _timerRepository.insertImportedTimers(timers);
+        for (final timer in _timers) {
+          timer.timerIndex += timers.length;
+        }
+        _timers = [...timers, ..._timers];
+        notifyListeners();
+      });
+
   Future<void> pushTimer(TimerType timer) =>
       MediaStore.instance.exclusive(() async {
         _timers.insert(0, timer);

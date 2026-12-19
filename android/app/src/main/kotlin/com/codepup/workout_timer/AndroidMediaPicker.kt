@@ -37,6 +37,7 @@ internal class AndroidMediaPicker(
     companion object {
         const val TREE_REQUEST = 0x4d50
         const val PERMISSION_REQUEST = 0x4d51
+        const val SAVE_PACKAGE_REQUEST = 0x4d52
         const val MAX_BYTES = 20 * 1024 * 1024
         private const val THUMBNAIL_EDGE = 512
         fun supported(name: String, audio: Boolean): Boolean =
@@ -46,6 +47,7 @@ internal class AndroidMediaPicker(
 
     private val resolver = activity.contentResolver
     private val state = MediaBrowserState(activity)
+    private var pendingPackage: Pair<File, MethodChannel.Result>? = null
     private var pendingTree: MethodChannel.Result? = null
     private var pendingPermission: Pair<Boolean, MethodChannel.Result>? = null
     @Volatile private var closed = false
@@ -60,6 +62,7 @@ internal class AndroidMediaPicker(
                 requestPermission(audio, result) else background(result) { snapshot(audio) }
             "state" -> background(result) { snapshot(audio) }
             "requestPermission" -> requestPermission(audio, result)
+            "savePackage" -> savePackage(call.argument<String>("path"), result)
             "addFolder" -> addFolder(call.argument<String>("tree"), result)
             "removeFolder" -> background(result) {
                 val tree = requireNotNull(call.argument<String>("tree"))
@@ -150,7 +153,51 @@ internal class AndroidMediaPicker(
         }
     }
 
+    // Pass only the private cache path over the channel. A package may contain
+    // several large media files and must not be copied into a single byte array.
+    private fun savePackage(path: String?, result: MethodChannel.Result) {
+        if (pendingPackage != null) {
+            result.error("already_active", "A package export is already active.", null)
+            return
+        }
+        try {
+            val file = File(requireNotNull(path)).canonicalFile
+            require(file.parentFile?.parentFile == activity.cacheDir.canonicalFile &&
+                file.parentFile!!.name.startsWith("openhiit-export-") &&
+                file.extension == "openhiit" && file.isFile)
+            pendingPackage = file to result
+            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/octet-stream"
+                putExtra(Intent.EXTRA_TITLE, file.name)
+            }
+            activity.startActivityForResult(intent, SAVE_PACKAGE_REQUEST)
+        } catch (_: Exception) {
+            pendingPackage = null
+            result.error("export_failed", "Unable to open the save dialog.", null)
+        }
+    }
+
     fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode == SAVE_PACKAGE_REQUEST) {
+            val (file, result) = pendingPackage ?: return true
+            pendingPackage = null
+            val uri = data?.data
+            if (resultCode != Activity.RESULT_OK || uri == null) {
+                result.success(false)
+                return true
+            }
+            background(result) {
+                require(uri.scheme == "content")
+                file.inputStream().use { input ->
+                    val output = resolver.openOutputStream(uri, "wt")
+                        ?: throw IOException("Unable to save workout package.")
+                    output.use { input.copyTo(it) }
+                }
+                true
+            }
+            return true
+        }
         if (requestCode != TREE_REQUEST) return false
         val result = pendingTree ?: return true
         pendingTree = null
@@ -384,6 +431,8 @@ internal class AndroidMediaPicker(
 
     fun close() {
         closed = true
+        pendingPackage?.second?.error("picker_closed", "Export was closed.", null)
+        pendingPackage = null
         pendingTree?.error("picker_closed", "Folder authorization was closed.", null)
         pendingPermission?.second?.error("picker_closed", "Permission request was closed.", null)
         pendingTree = null; pendingPermission = null

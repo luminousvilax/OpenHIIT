@@ -6,10 +6,10 @@ Extend OpenHIIT with locally selected audio cues and stage backgrounds while
 preserving its interval structure, timing, notifications, and Restart workflow.
 This document is the authoritative design for these additions.
 
-The first release targets Android. Acceptance covers Android 14 and Android 16. Code and application UI remain in
-English. Cross-device media transfer, synchronization, localization, looping
-music, per-cue volume controls, and media bundles are
-outside this release.
+The Android implementation targets Android 14 and Android 16 for acceptance.
+Code and application UI remain in English. Workout packages support manual
+transfer between devices. Synchronization, localization, looping music and
+per-cue volume controls remain outside this scope.
 
 The behaviors below describe the implementation contract. Automated checks and
 device acceptance are separate: a successful build or simulated player test does
@@ -32,7 +32,7 @@ The existing implementation provides these integration points:
 | Editing and Save/Start behavior | [`EditTimer`](../lib/features/edit_timer/ui/edit_timer.dart), [`TimerCreationProvider`](../lib/core/providers/timer_creation_provider/timer_creation_provider.dart) |
 | Running timer and completion overlay | [`RunTimer`](../lib/features/run_timer/workout.dart) |
 | Global settings sections | [`SettingsPage`](../lib/features/settings/ui/settings.dart) |
-| Portable JSON export | [`LocalFileUtil`](../lib/features/import_export_timers/utils/file_util.dart) |
+| JSON and workout packages | [`LocalFileUtil`](../lib/features/import_export_timers/utils/file_util.dart), [`TimerFile`](../lib/features/import_export_timers/utils/timer_file.dart) |
 | Background scheduling and playback | [`background_hiit_timer`](../packages/background_hiit_timer/README.md), based on version 1.2.3 |
 
 Sound settings remain scoped to each timer. Work Sound also supplies Warmup;
@@ -279,25 +279,40 @@ behavior must be checked on physical devices, not inferred from preview playback
 
 ## Import, export, and two-device use
 
-Retain the existing JSON save/share/import workflow. Export timer parameters and
-built-in sound choices, replacing custom sound references with the corresponding
-built-in defaults. Omit background assignments and media bytes. Apply these rules
-to the exported representation only; do not mutate the saved timer.
+The [export and restore controls](../README.md#usage) support two formats.
 
-Imports ignore device-local media references rather than accidentally resolving
-them against the receiving installation. They start with default sounds for such
-references and no custom backgrounds. Existing portable timer files remain
-supported. The two phones must each import and configure their media independently;
-reimporting a JSON export does not restore local media settings, even on the same
-installation. Uninstalling or clearing app data removes private media.
+- **JSON** is the default. It keeps the timer settings and built-in sound choices,
+  substitutes the corresponding default for each custom cue, and omits backgrounds.
+  Import ignores local media paths, including paths from the same installation.
+- **Workout packages** (`.openhiit`) include the assigned audio and background
+  files. Each shared file appears once. A cropped background transfers as the
+  saved crop. Export stops if a referenced file is missing. Anyone receiving
+  the package can access the included media.
+
+A version 1 package is a ZIP with uncompressed entries and a `manifest.json`
+file. The manifest contains the timer list and maps each custom sound slot and
+background stage to a package entry. Import checks the entry names, sizes and
+checksums and uses the normal media validation and private file naming rules.
+It never extracts a path from the archive directly onto the device.
+The settings limit is 4 MiB for the manifest or standalone JSON, excluding
+media. Each media file can be up to 20 MiB. To bound memory use when generating
+intervals, each imported timer can contain up to 50,000 Work intervals across
+all rounds.
+
+Import skips media used only by skipped timers. Accepted timers keep their file
+order and appear before existing timers. Copies get new IDs. Timer rows, settings
+and generated intervals are saved in one transaction. If the import fails,
+OpenHIIT discards the newly imported media. Uninstalling or clearing app data
+removes private media, so keep backups outside the app.
 
 ## Verification and acceptance
 
 Automated coverage must protect the following behaviors:
 
 - Database upgrades preserve existing timers and initialize empty backgrounds.
-- Database round trips preserve local references; portable export and import
-  remove them without mutating the source configuration.
+- Database round trips preserve local references. JSON removes them without
+  mutating the source configuration. Workout packages restore shared media
+  and crop behavior with new private references.
 - Copies share file references but have independent background-assignment maps.
 - Work stage identity survives exercise renaming and repeated rounds.
 - Import copies survive deletion of the original and invalid imports preserve

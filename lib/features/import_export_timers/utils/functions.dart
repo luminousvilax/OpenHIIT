@@ -11,6 +11,7 @@ void onExportPressed(BuildContext context, List<TimerType> timers) {
   showModalBottomSheet<void>(
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
     useSafeArea: true,
+    isScrollControlled: true,
     context: context,
     builder: (BuildContext context) {
       final bottomInset = MediaQuery.of(context).viewPadding.bottom;
@@ -26,5 +27,5 @@ void onExportPressed(BuildContext context, List<TimerType> timers) {
 Future<void> onImportPressed(
     BuildContext context, TimerProvider timerProvider) async {
   Log.debug("import of timers beginning");
-  await ImportExportUtil.tryImport(timerProvider);
+  await ImportExportUtil.tryImport(context, timerProvider);
 }

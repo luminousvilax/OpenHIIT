@@ -107,41 +107,65 @@ class MediaStore {
 
   Future<String> importFile(File source, {required bool audio}) =>
       exclusive(() async {
-        final extension = p.extension(source.path).toLowerCase();
-        final allowed =
-            audio ? {'.mp3', '.wav'} : {'.jpg', '.jpeg', '.png', '.webp'};
-        if (!allowed.contains(extension)) {
-          throw FormatException(audio
-              ? 'Choose an MP3 or WAV file.'
-              : 'Choose a JPEG, PNG or WebP image.');
-        }
         final size = await source.length();
         if (size == 0 || size > maxFileBytes) {
           throw const FormatException(
               'Choose a non-empty file no larger than 20 MB.');
         }
-        final bytes = await source.readAsBytes();
-        if (bytes.length > maxFileBytes) {
-          throw const FormatException('File exceeds 20 MB.');
-        }
-        if (audio) {
-          final mp3 = bytes.length >= 3 &&
-              ((bytes[0] == 0x49 && bytes[1] == 0x44 && bytes[2] == 0x33) ||
-                  (bytes[0] == 0xff && (bytes[1] & 0xe0) == 0xe0));
-          final wav = bytes.length >= 12 &&
-              String.fromCharCodes(bytes.sublist(0, 4)) == 'RIFF' &&
-              String.fromCharCodes(bytes.sublist(8, 12)) == 'WAVE';
-          if (!(extension == '.mp3' ? mp3 : wav)) {
-            throw const FormatException(
-                'The file does not contain the selected audio format.');
+        return _importBytes(await source.readAsBytes(),
+            name: p.basename(source.path), audio: audio);
+      });
+
+  /// Package entries use the same validation and private naming as picked files.
+  Future<String> importBytes(Uint8List bytes,
+          {required String name, required bool audio}) =>
+      exclusive(() => _importBytes(bytes, name: name, audio: audio));
+
+  Future<String> _importBytes(Uint8List bytes,
+      {required String name, required bool audio}) async {
+    final extension = p.extension(name).toLowerCase();
+    final allowed =
+        audio ? {'.mp3', '.wav'} : {'.jpg', '.jpeg', '.png', '.webp'};
+    if (!allowed.contains(extension)) {
+      throw FormatException(audio
+          ? 'Choose an MP3 or WAV file.'
+          : 'Choose a JPEG, PNG or WebP image.');
+    }
+    if (bytes.isEmpty || bytes.length > maxFileBytes) {
+      throw const FormatException(
+          'Choose a non-empty file no larger than 20 MB.');
+    }
+    if (audio) {
+      final mp3 = bytes.length >= 3 &&
+          ((bytes[0] == 0x49 && bytes[1] == 0x44 && bytes[2] == 0x33) ||
+              (bytes[0] == 0xff && (bytes[1] & 0xe0) == 0xe0));
+      final wav = bytes.length >= 12 &&
+          String.fromCharCodes(bytes.sublist(0, 4)) == 'RIFF' &&
+          String.fromCharCodes(bytes.sublist(8, 12)) == 'WAVE';
+      if (!(extension == '.mp3' ? mp3 : wav)) {
+        throw const FormatException(
+            'The file does not contain the selected audio format.');
+      }
+    } else {
+      await _validateImage(bytes);
+    }
+    return _writeImport(bytes,
+        name: p.basenameWithoutExtension(name),
+        extension: extension,
+        audio: audio);
+  }
+
+  /// Roll back only files created by this import that have not been saved.
+  Future<void> discardPending(Iterable<String> references) =>
+      exclusive(() async {
+        for (final reference in references) {
+          if (!_pending.remove(reference)) continue;
+          try {
+            await (await file(reference)).delete();
+          } on FileSystemException {
+            // A leftover file is now eligible for normal unused media cleanup.
           }
-        } else {
-          await _validateImage(bytes);
         }
-        return _writeImport(bytes,
-            name: p.basenameWithoutExtension(source.path),
-            extension: extension,
-            audio: audio);
       });
 
   Future<String> importCroppedImage(Uint8List bytes, {required String name}) =>

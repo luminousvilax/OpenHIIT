@@ -159,8 +159,8 @@ An update requires a compatible version code and the same signing certificate.
 A debug key, your release key, and an upstream store signing key can differ.
 If Android reports a signature mismatch, stop and choose the intended signing
 key or a separate application ID. Uninstalling can remove app data; changing a
-signature is not a data migration. Timer JSON exports do not include custom
-media files.
+signature is not a data migration. Before removing the app, [export a workout
+package](../README.md#usage) to back up custom media. JSON includes settings only.
 
 ## Verification
 

@@ -338,7 +338,7 @@ class _EditTimerState extends State<EditTimer> with TickerProviderStateMixin {
             await _handleSubmit();
           }
 
-          if (mounted) {
+          if (mounted && buttonState == StartSaveState.start) {
             final timerCreation = context.read<TimerCreationProvider>();
             onExportPressed(context, [timerCreation.timer]);
           }

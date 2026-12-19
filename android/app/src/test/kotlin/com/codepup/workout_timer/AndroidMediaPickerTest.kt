@@ -56,6 +56,32 @@ class AndroidMediaPickerTest {
     private fun call(method: String, args: Map<String, Any?> = emptyMap()): CapturedResult =
         CapturedResult().also { picker.handle(MethodCall(method, args), it) }
 
+    @Test fun packageExportStreamsOnlyTheSelectedCacheFileToTheChosenDocument() {
+        val file = File(activity.cacheDir, "openhiit-export-123/训练.openhiit")
+        file.parentFile!!.mkdirs()
+        file.writeBytes(ByteArray(128 * 1024) { it.toByte() })
+        val result = call("savePackage", mapOf("path" to file.path))
+        val intent = shadowOf(activity).nextStartedActivityForResult.intent
+        assertEquals(Intent.ACTION_CREATE_DOCUMENT, intent.action)
+        assertEquals(file.name, intent.getStringExtra(Intent.EXTRA_TITLE))
+        val uri = Uri.parse("content://browser.test/export")
+        picker.onActivityResult(AndroidMediaPicker.SAVE_PACKAGE_REQUEST, Activity.RESULT_OK, Intent().setData(uri))
+        assertEquals(true, result.value)
+        assertArrayEquals(file.readBytes(), File(activity.filesDir, "export").readBytes())
+    }
+
+    @Test fun packageExportRejectsOtherFilesAndSupportsCancellation() {
+        val outside = File(activity.filesDir, "private.openhiit").apply { writeText("private") }
+        assertEquals("export_failed", call("savePackage", mapOf("path" to outside.path)).errorCode)
+        val file = File(activity.cacheDir, "openhiit-export-123/test.openhiit")
+        file.parentFile!!.mkdirs()
+        file.writeText("package")
+        val result = call("savePackage", mapOf("path" to file.path))
+        picker.onActivityResult(AndroidMediaPicker.SAVE_PACKAGE_REQUEST, Activity.RESULT_CANCELED, null)
+        assertEquals(false, result.value)
+        assertTrue(file.exists())
+    }
+
     @Test fun folderListingFiltersFilesButKeepsImmediateSubfolders() {
         val entries = picker.list(true, folder)
         assertEquals(setOf("Nested", "声音.mp3"), entries.map { it["name"] }.toSet())
@@ -241,6 +267,11 @@ class AndroidMediaPickerTest {
         }
         override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
             if (deny) throw FileNotFoundException()
+            if (uri.path == "/export") {
+                return ParcelFileDescriptor.open(File(context!!.filesDir, "export"),
+                    ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE or
+                        ParcelFileDescriptor.MODE_WRITE_ONLY)
+            }
             val file = File(context!!.filesDir, "fixture")
             file.writeBytes(audio)
             return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)

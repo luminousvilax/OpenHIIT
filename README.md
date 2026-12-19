@@ -126,8 +126,9 @@ see [Android build instructions](docs/android-build.md).
 2. **Customize intervals** — set your work, rest, and transition durations.
 3. **Add exercises** — label each interval with the exercise name to display on screen.
 4. **Save your config** — save the timer for quick access in future sessions.
-5. **Start your workout** — follow the visual and audio cues through each interval.
-6. **Share or reuse** — export your timers to share with others or import them on a new device.
+5. **Start your workout** — tap ▶ on a saved timer to start immediately. Tap the card to edit it.
+6. **Share or back up** — choose **Export** on the home screen for all timers or in the editor menu for one timer. Turn on **Include custom media** to save or share a `.openhiit` file with your sounds and backgrounds. Leave it off for settings-only JSON.
+7. **Restore** — tap **Import** and select either file type. For a timer you already have, choose **Skip** or **Import Copy**.
 
 ---
 
