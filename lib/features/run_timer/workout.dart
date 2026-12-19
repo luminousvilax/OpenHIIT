@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:openhiit/core/logs/logs.dart';
 import 'package:openhiit/core/models/timer_type.dart';
+import 'package:openhiit/core/utils/interval_calculation.dart';
+import 'package:openhiit/features/edit_timer/ui/widgets/snackbars.dart';
 import 'package:openhiit/features/run_timer/widgets/functions/functions.dart';
 import 'package:openhiit/features/run_timer/widgets/landscape_timer_view.dart';
 import 'package:openhiit/features/run_timer/widgets/models/timer_list_model_animated.dart';
@@ -28,6 +30,30 @@ class RunTimer extends StatefulWidget {
     required this.timer,
     required this.intervals,
   });
+
+  static List<IntervalType> prepareIntervals(
+      BuildContext context, TimerType timer) {
+    final intervals = generateIntervalsFromTimer(timer);
+    if (intervals.isEmpty) {
+      showErrorToast(
+        context,
+        'At least one interval must have a duration greater than 0.',
+      );
+    }
+    return intervals;
+  }
+
+  static bool start(BuildContext context, TimerType timer) {
+    final intervals = prepareIntervals(context, timer);
+    if (intervals.isEmpty) return false;
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => RunTimer(timer: timer, intervals: intervals),
+      ),
+    );
+    return true;
+  }
 
   @override
   RunTimerState createState() => RunTimerState();

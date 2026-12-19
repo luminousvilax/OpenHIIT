@@ -4,11 +4,13 @@ import 'package:openhiit/core/models/timer_type.dart';
 class ListTimersTile extends StatefulWidget {
   final TimerType timer;
   final VoidCallback? onTap;
+  final VoidCallback onStart;
 
   const ListTimersTile({
     super.key,
     required this.timer,
     this.onTap,
+    required this.onStart,
   });
 
   @override
@@ -57,9 +59,23 @@ class ListTimersTileState extends State<ListTimersTile> {
           fontWeight: FontWeight.bold,
         ),
         minVerticalPadding: 15.0,
-        trailing: ReorderableDragStartListener(
-          index: widget.timer.timerIndex,
-          child: const Icon(Icons.drag_handle),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              key: ValueKey('start-${widget.timer.id}'),
+              tooltip: 'Start ${widget.timer.name}',
+              onPressed: widget.onStart,
+              icon: const Icon(Icons.play_arrow_rounded, size: 30),
+            ),
+            ReorderableDragStartListener(
+              index: widget.timer.timerIndex,
+              child: const Padding(
+                padding: EdgeInsets.all(8),
+                child: Icon(Icons.drag_handle),
+              ),
+            ),
+          ],
         ),
       ),
     );

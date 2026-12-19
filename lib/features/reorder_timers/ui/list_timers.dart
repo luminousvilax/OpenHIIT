@@ -14,6 +14,7 @@ typedef TimerTapCallback = void Function(TimerType timer);
 class ListTimersReorderableList extends StatefulWidget {
   final List<TimerType> items;
   final TimerTapCallback? onTap;
+  final TimerTapCallback onStart;
   final void Function(List<TimerType>)? onReorderCompleted;
   final void Function(TimerType)? onListEmpty;
 
@@ -21,6 +22,7 @@ class ListTimersReorderableList extends StatefulWidget {
     super.key,
     required this.items,
     this.onTap,
+    required this.onStart,
     this.onReorderCompleted,
     this.onListEmpty,
   });
@@ -137,6 +139,7 @@ class _ListTimersReorderableListState extends State<ListTimersReorderableList> {
             child: ListTimersTile(
               key: ValueKey("tile-${item.name}-${item.timerIndex}"),
               timer: item,
+              onStart: () => widget.onStart(item),
               onTap: widget.onTap != null ? () => widget.onTap!(item) : null,
             ),
           ),

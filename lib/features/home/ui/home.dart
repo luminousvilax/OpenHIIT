@@ -8,6 +8,7 @@ import 'package:openhiit/features/home/ui/widgets/app_bar.dart';
 import 'package:openhiit/features/home/ui/widgets/nav_bar_icon_button.dart';
 import 'package:openhiit/features/import_export_timers/utils/functions.dart';
 import 'package:openhiit/features/reorder_timers/ui/list_timers.dart';
+import 'package:openhiit/features/run_timer/workout.dart';
 import 'package:openhiit/features/settings/ui/settings.dart';
 import 'package:openhiit/features/whats_new/ui/whats_new_dialog.dart';
 import 'package:openhiit/features/whats_new/ui/whats_new_items.dart';
@@ -178,6 +179,7 @@ class _ListTimersPageState extends State<ListTimersPage> {
         Log.info("deleted timer '${timer.name}'");
         _refreshTimers();
       },
+      onStart: (timer) => RunTimer.start(context, timer),
       onTap: (timer) {
         Log.info("editing timer '${timer.name}'");
         context.read<TimerCreationProvider>().setTimer(timer);

@@ -6,7 +6,6 @@ import 'package:openhiit/core/logs/logs.dart';
 import 'package:openhiit/core/providers/timer_creation_provider/timer_creation_provider.dart';
 import 'package:openhiit/core/providers/timer_provider/timer_provider.dart';
 import 'package:openhiit/core/providers/timer_provider/utils/functions.dart';
-import 'package:openhiit/core/utils/interval_calculation.dart';
 import 'package:openhiit/features/edit_timer/ui/widgets/snackbars.dart';
 import 'package:openhiit/features/edit_timer/ui/widgets/start_save_toggle.dart';
 import 'package:openhiit/features/edit_timer/ui/widgets/tabs/editor_tab/editor_tab.dart';
@@ -205,33 +204,18 @@ class _EditTimerState extends State<EditTimer> with TickerProviderStateMixin {
     final timerCreation = context.read<TimerCreationProvider>();
     final timerProvider = context.read<TimerProvider>();
 
-    final intervals = generateIntervalsFromTimer(timerCreation.timer);
-
-    if (!mounted) return;
-
-    if (intervals.isEmpty) {
-      Log.warning('no intervals generated from timer.');
-      setButtonState(StartSaveState.save);
-      showErrorToast(
-        context,
-        'At least one interval must have a duration greater than 0.',
-      );
-      return;
-    }
-
-    timerCreation.setTotalTime(getTotalTime(intervals));
-
     if (!isSaving) {
-      Log.info("starting timer: ${timerCreation.timer.name}");
-      setButtonState(StartSaveState.start);
-      Navigator.push(context, MaterialPageRoute(builder: (_) {
-        return RunTimer(
-          timer: timerCreation.timer,
-          intervals: intervals,
-        );
-      }));
+      final started = RunTimer.start(context, timerCreation.timer);
+      setButtonState(started ? StartSaveState.start : StartSaveState.save);
       return;
     }
+
+    final intervals = RunTimer.prepareIntervals(context, timerCreation.timer);
+    if (intervals.isEmpty) {
+      setButtonState(StartSaveState.save);
+      return;
+    }
+    timerCreation.setTotalTime(getTotalTime(intervals));
 
     // Saving flow
     if (!formKey.currentState!.validate()) {
